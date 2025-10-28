@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monthly Budget Tracker</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; background-color: #f8f8f8; }
+  h1, h2 { text-align: center; }
+  form { margin-bottom: 20px; text-align: center; }
+  input, select { padding: 8px; margin: 5px; }
+  button { padding: 8px 16px; cursor: pointer; }
+  .budget-summary {
+    background: #e3f2fd;
+    border: 1px solid #90caf9;
+    padding: 15px;
+    border-radius: 5px;
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  .expenses { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+  .category { border: 1px solid #ccc; padding: 10px; width: 300px; background: white; border-radius: 5px; }
+  h3 { margin-top: 0; }
+  ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+
+<h1>Monthly Budget Tracker</h1>
+
+<div class="budget-summary">
+  <h2>Monthly Budget</h2>
+  <form id="budgetForm">
+    <input type="number" id="monthlyBudget" placeholder="Enter Monthly Budget" required />
+    <button type="submit">Set Budget</button>
+  </form>
+  <p><strong>Total Budget:</strong> $<span id="totalBudget">0.00</span></p>
+  <p><strong>Remaining:</strong> $<span id="remainingBudget">0.00</span></p>
+</div>
+
+<form id="expenseForm">
+  <input type="date" id="date" required />
+  <input type="number" id="amount" placeholder="Amount" required />
+
+  <select id="mainCategory" required>
+    <option value="">Select Main Category</option>
+    <option value="HOUSING">HOUSING</option>
+    <option value="TRANSPORTATION">TRANSPORTATION</option>
+    <option value="FOOD">FOOD</option>
+    <option value="PETS">PETS</option>
+    <option value="LOANS">LOANS</option>
+    <option value="MIGUEL SECTION">MIGUEL SECTION</option>
+    <option value="TUITIONS">TUITIONS</option>
+    <option value="SAVINGS">SAVINGS</option>
+  </select>
+
+  <select id="subCategory" required>
+    <option value="">Select Subcategory</option>
+  </select>
+
+  <button type="submit">Add Expense</button>
+</form>
+
+<h2>Expenses by Category</h2>
+<div class="expenses" id="expensesContainer"></div>
+
+<script>
+  // Load from LocalStorage
+  const expenses = JSON.parse(localStorage.getItem("expenses")) || {};
+  let totalBudget = parseFloat(localStorage.getItem("totalBudget")) || 0;
+  let remainingBudget = parseFloat(localStorage.getItem("remainingBudget")) || totalBudget;
+
+  // Category structure
+  const categories = {
+    "HOUSING": ["APARTMENT", "PHONE LOAD", "ELECTRICITY", "GAS", "HOUSE UTILITIES AND SUPPLIES"],
+    "TRANSPORTATION": ["MIGUEL WORK TRANSPO", "JONAS WORK TRANSPO", "MIGUEL AND JONAS LEISURE TRANSPO"],
+    "FOOD": ["GROCERIES", "WATER", "LEISURE FOOD"],
+    "PETS": ["KAIA"],
+    "LOANS": ["TABBY", "TAMARA", "LANDBANK", "CREDIT CARD", "ANB LOAN", "NINANG", "MAME", "LOLA"],
+    "MIGUEL SECTION": ["FAMILY BUDGET", "HOUSE PAYMENT", "WATER PAYMENT"],
+    "TUITIONS": ["MIGUEL", "MAK", "DONG"],
+    "SAVINGS": ["MIGUEL", "JONAS"]
+  };
+
+  // Update subcategories based on main category
+  document.getElementById("mainCategory").addEventListener("change", function() {
+    const mainCat = this.value;
+    const subCatSelect = document.getElementById("subCategory");
+    subCatSelect.innerHTML = '<option value="">Select Subcategory</option>';
+    if (categories[mainCat]) {
+      categories[mainCat].forEach(sub => {
+        const option = document.createElement("option");
+        option.value = sub;
+        option.textContent = sub;
+        subCatSelect.appendChild(option);
+      });
+    }
+  });
+
+  // Set monthly budget
+  document.getElementById("budgetForm").addEventListener("submit", function(e) {
+    e.preventDefault();
+    totalBudget = parseFloat(document.getElementById("monthlyBudget").value);
+    remainingBudget = totalBudget - getTotalExpenses();
+    saveData();
+    updateBudgetDisplay();
+  });
+
+  // Add expense
+  document.getElementById('expenseForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const date = document.getElementById('date').value;
+    const amount = parseFloat(document.getElementById('amount').value);
+    const mainCategory = document.getElementById('mainCategory').value;
+    const subCategory = document.getElementById('subCategory').value;
+
+    const categoryKey = `${mainCategory} - ${subCategory}`;
+    if (!expenses[categoryKey]) {
+      expenses[categoryKey] = [];
+    }
+
+    expenses[categoryKey].push({ date, amount });
+    remainingBudget -= amount;
+    saveData();
+    updateDisplay();
+    updateBudgetDisplay();
+    document.getElementById('expenseForm').reset();
+  });
+
+  // Update category display
+  function updateDisplay() {
+    const container = document.getElementById('expensesContainer');
+    container.innerHTML = '';
+    for (const category in expenses) {
+      const categoryDiv = document.createElement('div');
+      categoryDiv.className = 'category';
+      const total = expenses[category].reduce((sum, e) => sum + e.amount, 0);
+      let html = `<h3>${category} (Total: $${total.toFixed(2)})</h3><ul>`;
+      expenses[category].forEach(e => {
+        html += `<li>${e.date}: $${e.amount.toFixed(2)}</li>`;
+      });
+      html += '</ul>';
+      categoryDiv.innerHTML = html;
+      container.appendChild(categoryDiv);
+    }
+  }
+
+  // Update budget display
+  function updateBudgetDisplay() {
+    document.getElementById("totalBudget").textContent = totalBudget.toFixed(2);
+    document.getElementById("remainingBudget").textContent = remainingBudget.toFixed(2);
+  }
+
+  // Get total expenses
+  function getTotalExpenses() {
+    let total = 0;
+    for (const category in expenses) {
+      total += expenses[category].reduce((sum, e) => sum + e.amount, 0);
+    }
+    return total;
+  }
+
+  // Save to LocalStorage
+  function saveData() {
+    localStorage.setItem("expenses", JSON.stringify(expenses));
+    localStorage.setItem("totalBudget", totalBudget);
+    localStorage.setItem("remainingBudget", remainingBudget);
+  }
+
+  // Initialize on load
+  updateDisplay();
+  updateBudgetDisplay();
+</script>
+
+</body>
+</html>
